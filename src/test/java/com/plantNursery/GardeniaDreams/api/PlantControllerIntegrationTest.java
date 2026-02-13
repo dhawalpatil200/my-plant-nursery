@@ -8,6 +8,7 @@ import com.plantNursery.GardeniaDreams.api.response.GetAllPlantsApiResponse;
 import com.plantNursery.GardeniaDreams.api.response.PlantApiResponse;
 import com.plantNursery.GardeniaDreams.core.PlantFetcher;
 import com.plantNursery.GardeniaDreams.core.PlantPersister;
+import com.plantNursery.GardeniaDreams.core.PlantPriceCalculator;
 import com.plantNursery.GardeniaDreams.core.exceptions.PlantNotFoundException;
 import com.plantNursery.GardeniaDreams.core.model.CreatePlantRequest;
 import com.plantNursery.GardeniaDreams.core.model.Plant;
@@ -22,6 +23,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
@@ -47,6 +49,9 @@ public class PlantControllerIntegrationTest {
 
     @MockitoBean
     private PlantFetcher plantFetcher;
+
+    @MockitoBean
+    private PlantPriceCalculator plantPriceCalculator;
 
     @Test
     void createNewPlant_shouldReturnId() throws Exception {
@@ -114,6 +119,42 @@ public class PlantControllerIntegrationTest {
         ApiErrorResponse errorResponse = ApiErrorResponse.of(HttpStatus.NOT_FOUND, nonExistentPlantId);
 
         mockMvc.perform(get("/api/v1/plants/{id}", nonExistentPlantId))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value(errorMessage));
+    }
+
+    @Test
+    void getPlantPriceById_shouldReturnPrice() throws Exception {
+        String plantId = "test-id-1";
+        Plant mockedPlant = Plant.builder()
+                .id(plantId)
+                .name("Mango")
+                .ageInDays(365)
+                .lastWateredDate(new Date())
+                .wateringIntervalInDays(7)
+                .isFruitBearing(true)
+                .build();
+        BigDecimal expectedPrice = new BigDecimal("120.00");
+
+        Mockito.when(plantFetcher.getPlantById(plantId)).thenReturn(mockedPlant);
+        Mockito.when(plantPriceCalculator.calculate(mockedPlant)).thenReturn(expectedPrice);
+
+        mockMvc.perform(get("/api/v1/plants/{id}/price", plantId))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.plantId").value(plantId))
+                .andExpect(jsonPath("$.currentPrice").value(120.00));
+    }
+
+    @Test
+    void getPlantPriceById_shouldReturnNotFound() throws Exception {
+        String nonExistentPlantId = "invalid-id";
+        String errorMessage = "Plant not found with id : " + nonExistentPlantId;
+        Mockito.when(plantFetcher.getPlantById(nonExistentPlantId))
+                .thenThrow(new PlantNotFoundException(errorMessage));
+
+        mockMvc.perform(get("/api/v1/plants/{id}/price", nonExistentPlantId))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.message").value(errorMessage));

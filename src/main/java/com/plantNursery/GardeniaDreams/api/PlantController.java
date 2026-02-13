@@ -5,8 +5,10 @@ import com.plantNursery.GardeniaDreams.api.request.UpdatePlantApiRequest;
 import com.plantNursery.GardeniaDreams.api.response.CreatePlantApiResponse;
 import com.plantNursery.GardeniaDreams.api.response.GetAllPlantsApiResponse;
 import com.plantNursery.GardeniaDreams.api.response.PlantApiResponse;
+import com.plantNursery.GardeniaDreams.api.response.PlantPriceApiResponse;
 import com.plantNursery.GardeniaDreams.core.PlantFetcher;
 import com.plantNursery.GardeniaDreams.core.PlantPersister;
+import com.plantNursery.GardeniaDreams.core.PlantPriceCalculator;
 import com.plantNursery.GardeniaDreams.core.model.CreatePlantRequest;
 import com.plantNursery.GardeniaDreams.core.model.Plant;
 import com.plantNursery.GardeniaDreams.core.model.UpdatePlantRequest;
@@ -25,6 +27,7 @@ import java.util.List;
 public class PlantController {
     private PlantPersister plantPersister;
     private PlantFetcher plantFetcher;
+    private PlantPriceCalculator plantPriceCalculator;
 
     @Operation(
             summary = "Persist a new plant",
@@ -64,6 +67,23 @@ public class PlantController {
     @GetMapping("/{id}")
     ResponseEntity<PlantApiResponse> getPlantById(@PathVariable String id) {
         PlantApiResponse response = from(plantFetcher.getPlantById(id));
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "get current price of a plant by id",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Plant price calculated successfully"),
+                    @ApiResponse(responseCode = "404", description = "Plant not found")
+            }
+    )
+    @GetMapping("/{id}/price")
+    ResponseEntity<PlantPriceApiResponse> getPlantPriceById(@PathVariable String id) {
+        Plant plant = plantFetcher.getPlantById(id);
+        PlantPriceApiResponse response = PlantPriceApiResponse.builder()
+                .plantId(plant.id())
+                .currentPrice(plantPriceCalculator.calculate(plant))
+                .build();
         return ResponseEntity.ok(response);
     }
 

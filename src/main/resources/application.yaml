@@ -10,6 +10,13 @@ spring:
       uri: mongodb://immaculate:notverysecret@localhost:27017/gardenia_dreams?authSource=admin
       database: gardenia_dreams
 
+plant:
+  pricing:
+    fruit-bearing:
+      base-price: 120
+    non-fruit-bearing:
+      base-price: 100
+
 springdoc:
   api-docs:
     enabled: true
